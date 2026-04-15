@@ -1,0 +1,254 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  // directUrl = env("DIRECT_URL")  -- habilitar en plan Pro con conexión directa
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum OrgType {
+  individual
+  agency
+}
+
+enum UserRole {
+  admin
+  agent
+}
+
+enum UserPlan {
+  per_use
+  monthly
+  annual
+  agency
+}
+
+enum PropertyStatus {
+  active
+  paused
+  sold
+}
+
+enum FileType {
+  image
+  pdf
+  link
+}
+
+enum SourceType {
+  upload
+  portal_link
+  project_link
+}
+
+enum SheetStatus {
+  queued
+  processing
+  ready
+  error
+}
+
+enum TransactionType {
+  per_use
+  subscription_monthly
+  subscription_annual
+  agency_monthly
+  agency_annual
+}
+
+enum TransactionStatus {
+  pending
+  succeeded
+  failed
+  refunded
+}
+
+// ─── Tables ───────────────────────────────────────────────────────────────────
+
+model Organization {
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String  @db.VarChar(200)
+  type          OrgType @default(individual)
+  logo_url      String?
+  brand_color   String? @db.VarChar(7)
+  contact_email String  @db.VarChar(300)
+  contact_phone String? @db.VarChar(30)
+  website_url   String?
+
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  users        User[]
+  properties   Property[]
+  developments Development[]
+  files        File[]
+  sheets       Sheet[]
+  transactions Transaction[]
+
+  @@map("organizations")
+}
+
+model User {
+  id                     String   @id @db.Uuid
+  org_id                 String   @db.Uuid
+  name                   String   @db.VarChar(200)
+  email                  String   @unique @db.VarChar(300)
+  role                   UserRole @default(admin)
+  avatar_url             String?
+  plan                   UserPlan @default(per_use)
+  stripe_customer_id     String?  @db.VarChar(100)
+  stripe_subscription_id String?  @db.VarChar(100)
+  plan_active            Boolean  @default(true)
+  plan_expires_at        DateTime? @db.Timestamptz(6)
+  active                 Boolean  @default(true)
+
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  organization Organization  @relation(fields: [org_id], references: [id])
+  properties   Property[]
+  developments Development[]
+  sheets       Sheet[]
+  transactions Transaction[]
+
+  @@index([org_id])
+  @@map("users")
+}
+
+model Development {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  owner_user_id  String   @db.Uuid
+  org_id         String   @db.Uuid
+  name           String   @db.VarChar(300)
+  description_ai String?
+  address        String?
+  country        String?  @db.VarChar(100)
+  city           String?  @db.VarChar(100)
+  amenities      String[]
+  website_url    String?
+  extra_links    String[]
+  data_extracted Boolean  @default(false)
+
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  owner        User         @relation(fields: [owner_user_id], references: [id])
+  organization Organization @relation(fields: [org_id], references: [id])
+  properties   Property[]
+  files        File[]
+
+  @@map("developments")
+}
+
+model Property {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  owner_user_id  String         @db.Uuid
+  org_id         String         @db.Uuid
+  development_id String?        @db.Uuid
+  title          String         @db.VarChar(300)
+  type           String?        @db.VarChar(100)
+  status         PropertyStatus @default(active)
+  price          Decimal?       @db.Decimal(15, 2)
+  currency       String         @default("MXN") @db.VarChar(10)
+  address        String?
+  country        String?        @db.VarChar(100)
+  city           String?        @db.VarChar(100)
+  area_m2        Decimal?       @db.Decimal(10, 2)
+  bedrooms       Int?           @db.SmallInt
+  bathrooms      Int?           @db.SmallInt
+  parking        Int?           @db.SmallInt
+  description_ai String?
+  features_ai    String[]
+  portal_url     String?
+  public_slug    String         @unique @db.VarChar(200)
+  active_sheet_id String?       @db.Uuid
+  data_extracted Boolean        @default(false)
+  data_confirmed Boolean        @default(false)
+
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  owner        User         @relation(fields: [owner_user_id], references: [id])
+  organization Organization @relation(fields: [org_id], references: [id])
+  development  Development? @relation(fields: [development_id], references: [id])
+  files        File[]
+  sheets       Sheet[]
+
+  @@index([org_id, status])
+  @@map("properties")
+}
+
+/// property_id y development_id son mutuamente excluyentes.
+/// El CHECK constraint se aplica vía SQL en la migración:
+/// CHECK ((property_id IS NULL) != (development_id IS NULL))
+model File {
+  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  property_id    String?    @db.Uuid
+  development_id String?    @db.Uuid
+  org_id         String     @db.Uuid
+  file_type      FileType
+  original_name  String?    @db.VarChar(300)
+  storage_url    String?
+  external_url   String?
+  size_bytes     Int?
+  page_count     Int?       @db.SmallInt
+  source_type    SourceType
+  extracted_text String?
+  processed      Boolean    @default(false)
+
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  property     Property?     @relation(fields: [property_id], references: [id])
+  development  Development?  @relation(fields: [development_id], references: [id])
+  organization Organization  @relation(fields: [org_id], references: [id])
+
+  @@index([property_id])
+  @@index([development_id])
+  @@map("files")
+}
+
+model Sheet {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  property_id     String      @db.Uuid
+  generated_by    String      @db.Uuid
+  org_id          String      @db.Uuid
+  prompt_original String
+  prompt_refined  String?
+  feedback        String?
+  pdf_url         String?
+  public_url      String?
+  version         Int         @default(1) @db.SmallInt
+  status          SheetStatus @default(queued)
+  ai_model        String?     @db.VarChar(100)
+  tokens_used     Int?
+  inngest_job_id  String?     @db.VarChar(200)
+  error_message   String?
+
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  property     Property     @relation(fields: [property_id], references: [id])
+  generator    User         @relation(fields: [generated_by], references: [id])
+  organization Organization @relation(fields: [org_id], references: [id])
+
+  @@index([property_id])
+  @@map("sheets")
+}
+
+model Transaction {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id           String            @db.Uuid
+  org_id            String            @db.Uuid
+  sheet_id          String?           @db.Uuid
+  stripe_payment_id String?           @db.VarChar(200)
+  type              TransactionType
+  amount_mxn        Decimal           @db.Decimal(10, 2)
+  currency_charged  String            @default("MXN") @db.VarChar(10)
+  status            TransactionStatus @default(pending)
+
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  user         User         @relation(fields: [user_id], references: [id])
+  organization Organization @relation(fields: [org_id], references: [id])
+
+  @@map("transactions")
+}

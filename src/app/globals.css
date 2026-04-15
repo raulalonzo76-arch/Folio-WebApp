@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+@layer base {
+  :root {
+    /* Folio design tokens */
+    --primary-deep:  #1B3D2F;
+    --primary-mid:   #2D7D62;
+    --primary-light: #4A9E82;
+    --primary-tint:  #D4E8DF;
+    --accent-deep:   #C4773B;
+    --accent-mid:    #E09558;
+    --accent-tint:   #F5DEC8;
+    --canvas:        #F5F2EC;
+    --stone:         #DDD9D0;
+    --slate:         #6B7E78;
+
+    /* shadcn/ui semantic tokens — mapeados a paleta Folio */
+    --background:           #F5F2EC;
+    --foreground:           #1B3D2F;
+    --card:                 #FFFFFF;
+    --card-foreground:      #1B3D2F;
+    --popover:              #FFFFFF;
+    --popover-foreground:   #1B3D2F;
+    --primary:              #1B3D2F;
+    --primary-foreground:   #FFFFFF;
+    --secondary:            #D4E8DF;
+    --secondary-foreground: #1B3D2F;
+    --muted:                #DDD9D0;
+    --muted-foreground:     #6B7E78;
+    --accent:               #F5DEC8;
+    --accent-foreground:    #1B3D2F;
+    --destructive:          #DC2626;
+    --destructive-foreground: #FFFFFF;
+    --border:               #DDD9D0;
+    --input:                #DDD9D0;
+    --ring:                 #2D7D62;
+    --radius:               0.5rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+}
